@@ -4,8 +4,8 @@ A small model (convolutions + bidirectional GRU, CTC, ~3 MB ONNX) turns each wri
 in the same inventory and conventions as eSpeak NG "de", which the speech models were trained on. It was trained
 on the eSpeak readings of ~480,000 words from the Common Voice German sentences, so it reproduces those readings
 without needing the eSpeak program (GPL-3.0) at run time. Small hand-written lists (exceptions-de.json,
-english-de.json, austrian-de.json, next to this file) win over the model; larger dictionaries (leo-at.json,
-en-cmudict.json) come after them and before the model.
+english-de.json, austrian-de.json, next to this file) win over the model; a larger dictionary (en-cmudict.json:
+English words) comes after them and before the model.
 
     words(piece) -> [[(phone, stress), ...], ...]      # drop-in for tiny_voca.text.espeak_words
 """
@@ -44,12 +44,11 @@ AUSTRIAN = _table("austrian-de.json")
 
 # Larger dictionaries, looked up after the hand-written lists and before the model (same notation; lower-case words):
 #   "_austrian": true   Austrian standard readings, only with the Austrian accent on; as written or capitalised
-#                       (leo-at.json: 12,433 words of two or more syllables from "Leo", the lexicon of SALB)
 #   "_fallback": true   words no German source knows, in any case, last before the model
 #                       (en-cmudict.json: 98,184 English words from CMUdict, in German phones: Firefox, Dropbox)
 #   neither             both accents, as written or capitalised
 # APPTOR_G2P_DICTIONARIES: the files to load, separated by the path separator (":" or ";"); "none" loads none.
-# Not set: the two files above, where they are next to this file.
+# Not set: en-cmudict.json next to this file.
 DICTIONARIES = os.environ.get("APPTOR_G2P_DICTIONARIES")
 
 
@@ -57,7 +56,7 @@ def _dictionaries():
     """-> (both accents, Austrian only, fallback), each {word: phones}; read on the first word that needs them."""
     if "dictionaries" not in _state:
         if DICTIONARIES is None:
-            paths = [p for p in (HERE / "leo-at.json", HERE / "en-cmudict.json") if p.is_file()]
+            paths = [p for p in (HERE / "en-cmudict.json",) if p.is_file()]
         else:
             paths = [Path(p) for p in DICTIONARIES.split(os.pathsep) if p and p != "none"]
         plain, austrian, fallback = {}, {}, {}

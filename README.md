@@ -227,10 +227,9 @@ output for a clearly cleaner sound. It is on by default when `models/apptor-voco
 torch, ~0.1 s per sentence); `FV_TINYTTS_VOCOS=` (empty) switches it off. The older PyTorch version
 (`=models/apptor-tiny-tts-vocos-de.pt` or `=pretrained`) needs torch and `services/requirements-tinytts-vocos.txt`.
 `FV_TINYTTS_G2P=espeak` uses the espeak-ng program instead of the G2P model. Readings come from the hand-written
-lists in `services/tinyvoca/` (`exceptions-de.json`, `english-de.json`, `austrian-de.json`), then from two
-dictionaries, then from the G2P model: `leo-at.json` (12,433 Austrian standard readings, used from accent 0.5 on) and
-`en-cmudict.json` (98,184 English words in German phones). `APPTOR_G2P_DICTIONARIES=none` switches the two off; a
-list of files, separated by `:` (`;` on Windows), replaces them.
+lists in `services/tinyvoca/` (`exceptions-de.json`, `english-de.json`, `austrian-de.json`), then from a dictionary,
+`en-cmudict.json` (98,184 English words in German phones), then from the G2P model. `APPTOR_G2P_DICTIONARIES=none`
+switches the dictionary off; a list of files, separated by `:` (`;` on Windows), replaces it.
 
 ### Voice: Phonon (CPU, German + English)
 

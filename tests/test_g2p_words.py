@@ -4,7 +4,10 @@ They are looked up before the letter-to-sound model, so this runs without apptor
     PYTHONPATH=services python -m unittest discover -s tests
 """
 import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
 
 from tinyvoca import g2p_de
 
@@ -54,32 +57,30 @@ class Words(unittest.TestCase):
             for word, phones in table.items():
                 self.assertEqual(phones, " ".join(phones.split()), word)   # phones separated by single spaces
 
-    def test_dictionaries(self):
+    def test_dictionary(self):
         plain, austrian, fallback = g2p_de._dictionaries()
-        self.assertEqual((len(plain), len(austrian), len(fallback)), (0, 12433, 98184))
-        # Leo: only with the Austrian accent, as written or capitalised; s is voiceless there
-        self.assertEqual(austrian["abendessen"], "ɑːˈ b ə n t ɛ s ə n")
-        self.assertEqual(said("Abendessen", austrian=True), "ɑːˈ b ə n t ɛ s ə n")
-        self.assertEqual(said("abendessen", austrian=True), "ɑːˈ b ə n t ɛ s ə n")
-        # the hand-written lists win over Leo: Melange, and austrian-de.json's Donnerstag
-        self.assertNotEqual(austrian["melange"], "m eː l ɔˈ ŋ ʃ")
-        self.assertEqual(said("Melange", austrian=True), "m eː l ɔˈ ŋ ʃ")
-        self.assertEqual(said("Donnerstag", austrian=True), "d ɔˈ n ɐ s d ɑː k")
+        self.assertEqual((len(plain), len(austrian), len(fallback)), (0, 0, 98184))
         # CMUdict: any case, both accents
         for written in ("Firefox", "firefox", "FIREFOX"):
             self.assertEqual(said(written), fallback["firefox"])
         self.assertEqual(said("Dropbox", austrian=True), fallback["dropbox"])
         self.assertEqual(said("WordPress"), "v œˈ ɐ t p r ɛ s")          # english-de.json wins over CMUdict
 
-    def test_dictionaries_off(self):
+    def test_dictionaries_by_flag(self):
         saved = g2p_de._state.pop("dictionaries", None), g2p_de.DICTIONARIES
         try:
             g2p_de.DICTIONARIES = "none"
             self.assertEqual(g2p_de._dictionaries(), ({}, {}, {}))
-            g2p_de._state.pop("dictionaries")
-            g2p_de.DICTIONARIES = str(g2p_de.HERE / "leo-at.json")
-            plain, austrian, fallback = g2p_de._dictionaries()
-            self.assertEqual((len(plain), len(austrian), len(fallback)), (0, 12433, 0))
+            with tempfile.TemporaryDirectory() as folder:
+                austrian, plain = Path(folder, "at.json"), Path(folder, "plain.json")
+                austrian.write_text(json.dumps({"_austrian": True, "marille": "m a r ɪˈ l ə", "melange": "m eː l ɑːˈ ŋ ʒ ə"}), encoding="utf-8")
+                plain.write_text(json.dumps({"topfen": "t ɔˈ pf ə n"}), encoding="utf-8")
+                g2p_de._state.pop("dictionaries")
+                g2p_de.DICTIONARIES = os.pathsep.join((str(austrian), str(plain)))
+                self.assertEqual(said("Marille", austrian=True), "m a r ɪˈ l ə")     # only with the accent, capitalised too
+                self.assertEqual(said("Topfen"), "t ɔˈ pf ə n")                      # no flag: both accents
+                self.assertEqual(said("Topfen", austrian=True), "t ɔˈ pf ə n")
+                self.assertEqual(said("Melange", austrian=True), "m eː l ɔˈ ŋ ʃ")    # the hand-written lists win
         finally:
             g2p_de._state.pop("dictionaries", None)
             g2p_de.DICTIONARIES = saved[1]
