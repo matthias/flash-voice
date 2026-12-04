@@ -1,6 +1,6 @@
 """German words for the compound split of services/tinyvoca/g2p_de.py, from the German Wiktionary extract of kaikki.org
 (https://kaikki.org/dewiktionary/, CC BY-SA 4.0): every German headword and every inflected form its tables list,
-letters only, lower case, 3 to MAX letters. Only the words, no readings.
+letters only, lower case, 3 to 30 letters. Only the words, no readings.
 
     python scripts/build_known.py de-extract.jsonl.gz services/tinyvoca/known-de.json
 """
@@ -9,7 +9,7 @@ import json
 import re
 import sys
 
-MAX = 16          # longer words are compounds of shorter ones
+MAX = 30
 WORD = re.compile(r"[a-zäöüß]{3,%d}" % MAX)
 
 
