@@ -130,7 +130,7 @@ def _units(text):
             if mark in unit:
                 stress = stress or level
                 unit = unit.replace(mark, "")
-        if unit:
+        if unit and unit != "|":                         # "|": a word break for the voice, see _said
             out.append((unit, stress))
     return out
 
@@ -152,7 +152,8 @@ def _kaffee(w, units):
 
 
 def _spelled(w, austrian=False):
-    """An abbreviation that is said letter by letter -> its letters as words (main stress on the last), else None."""
+    """An abbreviation that is said letter by letter -> its letters as words, each with a main stress (that is how
+    they are said, and the voice takes its time for a stressed word), else None."""
     if _NOT_SPELLED.fullmatch(w) or _entry(w, austrian, german=True) or w.lower() in _ENGLISH_LOWER:
         return None                                      # a short word, a Roman numeral; the hand-written lists win
     if w not in SPELLED:
@@ -169,7 +170,7 @@ def _spelled(w, austrian=False):
     for k, c in enumerate(w.lower()):
         units = _units((austrian and LETTERS_AUSTRIAN.get(c)) or LETTERS[c])
         vowel = next(i for i, (u, _) in enumerate(units) if u[0] in "aeiouyøɑɛɪɔ")
-        units[vowel] = (units[vowel][0], 1 if k == len(w) - 1 else 2)
+        units[vowel] = (units[vowel][0], 1)
         out.append(units)
     return out
 
@@ -370,6 +371,15 @@ def _word1(w, austrian=False):
     return result
 
 
+def _said(w, austrian):
+    """One word -> its words for the voice: a reading of austrian-de.json with " | " in it is said as separate
+    words (Koralm: Kor | alm, so the r does not open the next syllable)."""
+    reading = AUSTRIAN.get(w) if austrian else None
+    if reading and "|" in reading:
+        return [_units(part) for part in reading.split("|")]
+    return [word(w, austrian)]
+
+
 def words(piece, austrian=False):
     """A text piece (normalized, no punctuation) -> words as lists of (phone, stress), like espeak_words."""
     out = []
@@ -389,7 +399,15 @@ def words(piece, austrian=False):
                 parts += sub
             else:
                 parts.append((part, link))
-        out += _part_units(parts, lambda x: word(x, True)) if _is_split(parts) else [word(w, True)]
+        if not _is_split(parts):
+            out += _said(w, True)
+            continue
+        for k, (part, link) in enumerate(parts):         # as _part_units, a part may be several words
+            said = [[(x, 2 if k and s == 1 else s) for x, s in u] for u in _said(_cap(part) if k else part, True)]
+            if link == "r" and said[-1] and said[-1][-1][0] == "ə":
+                said[-1][-1] = ("ɜ", 0)
+            said[-1] = said[-1] + _LINK_UNITS[link]
+            out += said
     return [u for u in out if u]
 
 
