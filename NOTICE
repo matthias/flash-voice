@@ -29,6 +29,11 @@ Included
   models/apptor-vocos-de.int8.onnx, models/apptor-tiny-tts-vocos-de.pt   Vocos mel-24khz (charactr / gemelo-ai, MIT),
       fine-tuned on the German voices  MIT
   services/tinyvoca/        text front end of tiny-voca (Apache-2.0), German fork
+  services/tinyvoca/austrian-wiktionary-de.json   pronunciations German Wiktionary (de.wiktionary.org) marks as
+      Austrian, through the kaikki.org extract made with wiktextract by Tatu Ylonen. Content by the Wiktionary
+      contributors, CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0). Changed: IPA converted to the model's
+      phones and a subset selected (scripts/build_austrian.py). This derived file is shared under CC BY-SA 4.0,
+      not under the Apache licence of the rest
   services/tinyvoca/en-cmudict.json   English words in German phones, derived from the CMU Pronouncing Dictionary
       (github.com/cmusphinx/cmudict), Copyright (C) 1993-2015 Carnegie Mellon University; BSD-2-Clause
       (services/tinyvoca/LICENSE-cmudict.txt). Changed: ARPAbet converted to the model's phones, words known to

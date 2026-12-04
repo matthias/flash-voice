@@ -59,7 +59,14 @@ class Words(unittest.TestCase):
 
     def test_dictionary(self):
         plain, austrian, fallback = g2p_de._dictionaries()
-        self.assertEqual((len(plain), len(austrian), len(fallback)), (0, 0, 98184))
+        self.assertEqual((len(plain), len(austrian), len(fallback)), (0, 767, 98184))
+        # Wiktionary's Austrian readings: only with the accent on; s is voiceless there
+        self.assertEqual(said("Musik", austrian=True), "m uː s ɪˈ k")
+        self.assertEqual(said("Kanapee", austrian=True), "k a n a p eːˈ")
+        self.assertEqual(said("Chef", austrian=True), "ʃ eːˈ f")
+        self.assertEqual(said("Tabak", austrian=True), "t a b aˈ k")           # austrian-de.json has it too
+        for word, phones in austrian.items():
+            self.assertEqual(phones.count("ˈ"), 1, word)
         # CMUdict: any case, both accents
         for written in ("Firefox", "firefox", "FIREFOX"):
             self.assertEqual(said(written), fallback["firefox"])

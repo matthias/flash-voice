@@ -44,11 +44,13 @@ AUSTRIAN = _table("austrian-de.json")
 
 # Larger dictionaries, looked up after the hand-written lists and before the model (same notation; lower-case words):
 #   "_austrian": true   Austrian standard readings, only with the Austrian accent on; as written or capitalised
+#                       (austrian-wiktionary-de.json: 767 words German Wiktionary marks as said differently in
+#                       Austria - Musik, Tabak, Garage, Chef, Kanapee; scripts/build_austrian.py; CC BY-SA 4.0)
 #   "_fallback": true   words no German source knows, in any case, last before the model
 #                       (en-cmudict.json: 98,184 English words from CMUdict, in German phones: Firefox, Dropbox)
 #   neither             both accents, as written or capitalised
 # APPTOR_G2P_DICTIONARIES: the files to load, separated by the path separator (":" or ";"); "none" loads none.
-# Not set: en-cmudict.json next to this file.
+# Not set: austrian-wiktionary-de.json and en-cmudict.json next to this file.
 DICTIONARIES = os.environ.get("APPTOR_G2P_DICTIONARIES")
 
 
@@ -56,7 +58,7 @@ def _dictionaries():
     """-> (both accents, Austrian only, fallback), each {word: phones}; read on the first word that needs them."""
     if "dictionaries" not in _state:
         if DICTIONARIES is None:
-            paths = [p for p in (HERE / "en-cmudict.json",) if p.is_file()]
+            paths = [p for p in (HERE / "austrian-wiktionary-de.json", HERE / "en-cmudict.json") if p.is_file()]
         else:
             paths = [Path(p) for p in DICTIONARIES.split(os.pathsep) if p and p != "none"]
         plain, austrian, fallback = {}, {}, {}
