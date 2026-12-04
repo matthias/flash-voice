@@ -54,6 +54,38 @@ class Words(unittest.TestCase):
             for word, phones in table.items():
                 self.assertEqual(phones, " ".join(phones.split()), word)   # phones separated by single spaces
 
+    def test_dictionaries(self):
+        plain, austrian, fallback = g2p_de._dictionaries()
+        self.assertEqual((len(plain), len(austrian), len(fallback)), (0, 12433, 98184))
+        # Leo: only with the Austrian accent, as written or capitalised; s is voiceless there
+        self.assertEqual(austrian["abendessen"], "ɑːˈ b ə n t ɛ s ə n")
+        self.assertEqual(said("Abendessen", austrian=True), "ɑːˈ b ə n t ɛ s ə n")
+        self.assertEqual(said("abendessen", austrian=True), "ɑːˈ b ə n t ɛ s ə n")
+        # the hand-written lists win over Leo: Melange, and austrian-de.json's Donnerstag
+        self.assertNotEqual(austrian["melange"], "m eː l ɔˈ ŋ ʃ")
+        self.assertEqual(said("Melange", austrian=True), "m eː l ɔˈ ŋ ʃ")
+        self.assertEqual(said("Donnerstag", austrian=True), "d ɔˈ n ɐ s d ɑː k")
+        # CMUdict: any case, both accents
+        for written in ("Firefox", "firefox", "FIREFOX"):
+            self.assertEqual(said(written), fallback["firefox"])
+        self.assertEqual(said("Dropbox", austrian=True), fallback["dropbox"])
+        self.assertEqual(said("WordPress"), "v œˈ ɐ t p r ɛ s")          # english-de.json wins over CMUdict
+
+    def test_dictionaries_off(self):
+        saved = g2p_de._state.pop("dictionaries", None), g2p_de.DICTIONARIES
+        try:
+            g2p_de.DICTIONARIES = "none"
+            self.assertEqual(g2p_de._dictionaries(), ({}, {}, {}))
+            g2p_de._state.pop("dictionaries")
+            g2p_de.DICTIONARIES = str(g2p_de.HERE / "leo-at.json")
+            plain, austrian, fallback = g2p_de._dictionaries()
+            self.assertEqual((len(plain), len(austrian), len(fallback)), (0, 12433, 0))
+        finally:
+            g2p_de._state.pop("dictionaries", None)
+            g2p_de.DICTIONARIES = saved[1]
+            if saved[0] is not None:
+                g2p_de._state["dictionaries"] = saved[0]
+
     def test_every_reading_has_one_main_stress(self):
         for table in (g2p_de.EXCEPTIONS, g2p_de.ENGLISH, g2p_de.AUSTRIAN):
             for written, phones in table.items():
