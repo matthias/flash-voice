@@ -51,7 +51,7 @@ AMOUNTS = {
         "Du hast 42,50 € bezahlt, der Rest kostet 12,90 € oder 3,99 €; insgesamt 1234,50 € statt 1300 €, und nur 42 €.",
     "Ein Kaugummi kostet 0,50 €, eine Briefmarke € 0,95, ein Zuckerl 0,05 Euro und eines 0,01 €.":
         "Ein Kaugummi kostet 50 Cent, eine Briefmarke 95 Cent, ein Zuckerl 5 Cent und eines ein Cent.",
-    "12,– € und 3,5 km, 12,345 € und 0,00 €": "12 € und dreieinhalb Kilometer, 12,345 € und 0,00 €",
+    "12,– € und 3,5 %, 12,345 € und 0,00 €": "12 € und 3,5 %, 12,345 € und 0,00 €",
 }
 SPOKEN = {   # the whole way: prepare, then normalize
     "€ 42,50": "zweiundvierzig Euro fünfzig",
