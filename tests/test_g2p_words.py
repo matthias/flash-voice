@@ -101,7 +101,8 @@ class Words(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as folder:
                 words = Path(folder, "words.json")
-                words.write_text(json.dumps({"_known": "kaffee generation", "haus": "h aʊˈ s", "kultur": "k ʊ l t uːˈ ɾ"}),
+                words.write_text(json.dumps({"_known": "generation", "kaffee": "k a f eː", "haus": "h aʊˈ s",
+                                             "kultur": "k ʊ l t uːˈ ɾ"}),
                                  encoding="utf-8")
                 g2p_de.DICTIONARIES = str(words)
                 # Austrian: a marked compound of the lists and a word no list has, as separate words
