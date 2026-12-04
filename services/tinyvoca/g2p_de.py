@@ -44,9 +44,10 @@ AUSTRIAN = _table("austrian-de.json")
 
 # Abbreviations (abbreviations-de.json, scripts/build_abbreviations.py): "_letters" are spelled letter by letter, each
 # letter a word of its own for the voice (ÖBB, AMS, ORF, VfGH); "_words" are read as a word (NATO, UNO, ZIB). One that
-# neither lists is spelled if it is 2 or 3 capitals that are no German word (known-de.json) and no Roman numeral, has
-# two or more capitals and no vowel (BMW, GmbH), or is 4 to 6 capitals that end in three consonants (ÖAMTC). Any other
-# word in capitals (NATO, WIEN, DIE) is read as if only its first letter were a capital.
+# neither lists is spelled if it is 2 capitals (TV, KI; not a short word such as GO or a Roman numeral), 3 capitals
+# that cannot be said as a syllable and are no German word (IBM, XQJ; not ONE, SKY, BIG, UHR), has two or more
+# capitals and no vowel (BMW, GmbH), or is 4 to 6 capitals that end in three consonants (ÖAMTC). Any other word in
+# capitals (NATO, WIEN, DIE, ONE in "Google ONE") is read as if only its first letter were a capital.
 _ABBREVIATIONS = json.loads((HERE / "abbreviations-de.json").read_text(encoding="utf-8"))
 SPELLED, AS_WORD = (frozenset(_ABBREVIATIONS[k].split()) for k in ("_letters", "_words"))
 LETTERS = {"a": "ɑː", "b": "b eː", "c": "ts eː", "d": "d eː", "e": "eː", "f": "ɛ f", "g": "ɡ eː", "h": "h ɑː", "i": "iː",
@@ -56,7 +57,13 @@ LETTERS = {"a": "ɑː", "b": "b eː", "c": "ts eː", "d": "d eː", "e": "eː", "
 LETTERS_AUSTRIAN = {"j": "j eː", "q": "k v eː"}
 _VOWEL_LETTERS = set("aeiouäöüy")
 _CAPITALS = re.compile(r"[A-ZÄÖÜ]+")
-_NOT_SPELLED = re.compile(r"[IVX]+|AB|AM|AN|DA|DU|EI|ER|ES|IM|IN|JA|JE|OB|SO|UM|WO|ZU")
+_NOT_SPELLED = re.compile(r"[IVX]+|AB|AM|AN|DA|DU|EI|ER|ES|IM|IN|JA|JE|OB|SO|UM|WO|ZU"
+                          r"|BE|BY|DO|GO|HI|IS|ME|MY|NO|OF|OH|ON|TO|UP|WE")          # and English ones
+# three capitals that can be said as one or two syllables: C = a consonant, V = a vowel (Y at the start is a consonant)
+_C, _V = "[BCDFGHJKLMNPQRSTVWXZ]", "[AEIOUÄÖÜY]"
+_SYLLABLE = re.compile(rf"(?:Y|{_C})(?:{_V}(?:{_C}|{_V}))|{_V}(?:{_V}{_C}|{_C}{_V})"
+                       r"|(?:S[CKLMNPTW]|[BDFGKPTW]R|[BCFGKPS]L|[CPST]H|TW|QU|KN)" + _V +
+                       rf"|{_V}(?:LL|FF|SS|DD|GG|NN|TT|CK|SK|ST|NT|ND|LT|LD|RT|RD|RM|RN|NG|NK|FT|CT|PT|MP|LF|LM|LK|CH|X.?)")
 
 # Larger dictionaries, looked up after the hand-written lists and before the model (same notation; lower-case words):
 #   "_austrian": true   Austrian standard readings, only with the Austrian accent on; as written or capitalised
@@ -162,7 +169,9 @@ def _spelled(w, austrian=False):
         capitals = sum(c.isupper() for c in w)
         vowels = [c.lower() in _VOWEL_LETTERS for c in w]
         _dictionaries()
-        if not ((_CAPITALS.fullmatch(w) and len(w) <= 3 and w.lower() not in _state["known"])
+        short = _CAPITALS.fullmatch(w) and (len(w) == 2 or (len(w) == 3 and not _SYLLABLE.fullmatch(w)
+                                                             and w.lower() not in _state["known"]))
+        if not (short
                 or (capitals >= 2 and not any(vowels))
                 or (_CAPITALS.fullmatch(w) and len(w) >= 4 and not any(vowels[-3:]))):
             return None

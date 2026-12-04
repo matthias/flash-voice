@@ -135,7 +135,12 @@ class Words(unittest.TestCase):
         self.assertEqual(said_words("PDF"), "p eː d eː ɛˈ f")                  # the hand-written lists win
         self.assertEqual(said_words("Koralm"), "k oːˈ ɐ | aˌ l m")             # " | " in a reading: separate words
         self.assertEqual(said("Koralm", austrian=True), "k oːˈ ɐ aˌ l m")
-        for word in ("NATO", "UNO", "ZIB", "AM", "IN", "IV", "DIE", "WIEN"):   # read as a word
+        self.assertEqual(said_words("Google ONE"), "ɡ uːˈ ɡ ə l | v aˈ n")     # a word in capitals, not letters
+        self.assertEqual(said_words("USB"), "uːˈ | ɛˈ s | b eːˈ")
+        for word in ("IBM", "TV", "KI", "HBO"):
+            self.assertIsNotNone(g2p_de._spelled(word, True), word)
+        for word in ("ONE", "GO", "SKY", "THE", "BIG", "YOU", "PRO", "MAX", "UHR", "IHR", "NEU", "UND", "TOP",
+                     "NATO", "UNO", "ZIB", "AM", "IN", "IV", "DIE", "WIEN"):       # read as a word
             self.assertIsNone(g2p_de._spelled(word, True), word)
 
     def test_every_reading_has_one_main_stress(self):

@@ -167,7 +167,7 @@ einem Wörterbuch, `en-cmudict.json` (98.184 englische Wörter in deutschen Laut
 (`known-de.json`, 896.874 deutsche Wörter aus dem Wiktionary, erzeugt mit `scripts/build_known.py`): Hauptton auf dem
 ersten Teil, und mit österreichischem Akzent gehen die Teile als eigene Wörter an die Stimme (Kaffee | haus,
 Koralm | bahn), damit der erste Teil seine Länge behält. Abkürzungen werden buchstabiert (ÖBB, AMS, ORF, ÖAMTC)
-oder als Wort gelesen (NATO, UNO, ZIB): `abbreviations-de.json` führt 265 und 88 davon
+oder als Wort gelesen (NATO, UNO, ZIB): `abbreviations-de.json` führt 270 und 88 davon
 (`scripts/build_abbreviations.py`), eine Regel deckt den Rest ab.
 
 ### Stimme: Phonon (CPU, Deutsch + Englisch)
