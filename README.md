@@ -232,7 +232,9 @@ lists in `services/tinyvoca/` (`exceptions-de.json`, `english-de.json`, `austria
 switches the dictionary off; a list of files, separated by `:` (`;` on Windows), replaces it. Compounds are read part
 by part where the parts are known words (`known-de.json`, 896,874 German words from Wiktionary, built by
 `scripts/build_known.py`): main stress on the first part, and with the Austrian accent the parts go to the voice as
-separate words (Kaffee | haus, Koralm | bahn), so the first part keeps its length.
+separate words (Kaffee | haus, Koralm | bahn), so the first part keeps its length. Abbreviations are spelled letter
+by letter (ÖBB, AMS, ORF, ÖAMTC) or read as a word (NATO, UNO, ZIB): `abbreviations-de.json` lists 265 and 88 of
+them (`scripts/build_abbreviations.py`), a rule covers the rest.
 
 ### Voice: Phonon (CPU, German + English)
 

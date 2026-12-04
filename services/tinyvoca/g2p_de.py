@@ -42,6 +42,22 @@ _EXCEPTIONS_ANY_CASE.update(EXCEPTIONS)
 
 AUSTRIAN = _table("austrian-de.json")
 
+# Abbreviations (abbreviations-de.json, scripts/build_abbreviations.py): "_letters" are spelled letter by letter, each
+# letter a word of its own for the voice (ÖBB, AMS, ORF, VfGH); "_words" are read as a word (NATO, UNO, ZIB). One that
+# neither lists is spelled if it is 2 or 3 capitals that are no German word (known-de.json) and no Roman numeral, has
+# two or more capitals and no vowel (BMW, GmbH), or is 4 to 6 capitals that end in three consonants (ÖAMTC). Any other
+# word in capitals (NATO, WIEN, DIE) is read as if only its first letter were a capital.
+_ABBREVIATIONS = json.loads((HERE / "abbreviations-de.json").read_text(encoding="utf-8"))
+SPELLED, AS_WORD = (frozenset(_ABBREVIATIONS[k].split()) for k in ("_letters", "_words"))
+LETTERS = {"a": "ɑː", "b": "b eː", "c": "ts eː", "d": "d eː", "e": "eː", "f": "ɛ f", "g": "ɡ eː", "h": "h ɑː", "i": "iː",
+           "j": "j ɔ t", "k": "k ɑː", "l": "ɛ l", "m": "ɛ m", "n": "ɛ n", "o": "oː", "p": "p eː", "q": "k uː", "r": "ɛ ɾ",
+           "s": "ɛ s", "t": "t eː", "u": "uː", "v": "f aʊ", "w": "v eː", "x": "ɪ k s", "y": "y p s ɪ l ɔ n", "z": "ts ɛ t",
+           "ä": "ɛː", "ö": "øː", "ü": "yː", "ß": "ɛ s ts ɛ t"}
+LETTERS_AUSTRIAN = {"j": "j eː", "q": "k v eː"}
+_VOWEL_LETTERS = set("aeiouäöüy")
+_CAPITALS = re.compile(r"[A-ZÄÖÜ]+")
+_NOT_SPELLED = re.compile(r"[IVX]+|AB|AM|AN|DA|DU|EI|ER|ES|IM|IN|JA|JE|OB|SO|UM|WO|ZU")
+
 # Larger dictionaries, looked up after the hand-written lists and before the model (same notation; lower-case words):
 #   "_austrian": true   Austrian standard readings, only with the Austrian accent on; as written or capitalised
 #                       (austrian-wiktionary-de.json: 767 words German Wiktionary marks as said differently in
@@ -135,8 +151,36 @@ def _kaffee(w, units):
     return units
 
 
+def _spelled(w, austrian=False):
+    """An abbreviation that is said letter by letter -> its letters as words (main stress on the last), else None."""
+    if _NOT_SPELLED.fullmatch(w) or _entry(w, austrian, german=True) or w.lower() in _ENGLISH_LOWER:
+        return None                                      # a short word, a Roman numeral; the hand-written lists win
+    if w not in SPELLED:
+        if w in AS_WORD or not 2 <= len(w) <= 6 or any(c.lower() not in LETTERS for c in w):
+            return None
+        capitals = sum(c.isupper() for c in w)
+        vowels = [c.lower() in _VOWEL_LETTERS for c in w]
+        _dictionaries()
+        if not ((_CAPITALS.fullmatch(w) and len(w) <= 3 and w.lower() not in _state["known"])
+                or (capitals >= 2 and not any(vowels))
+                or (_CAPITALS.fullmatch(w) and len(w) >= 4 and not any(vowels[-3:]))):
+            return None
+    out = []
+    for k, c in enumerate(w.lower()):
+        units = _units((austrian and LETTERS_AUSTRIAN.get(c)) or LETTERS[c])
+        vowel = next(i for i, (u, _) in enumerate(units) if u[0] in "aeiouyøɑɛɪɔ")
+        units[vowel] = (units[vowel][0], 1 if k == len(w) - 1 else 2)
+        out.append(units)
+    return out
+
+
 def word(w, austrian=False):
     """One written word -> [(phone, stress), ...]."""
+    letters = _spelled(w, austrian)
+    if letters:
+        return [u for letter in letters for u in letter]
+    if len(w) > 1 and _CAPITALS.fullmatch(w) and not _entry(w, austrian):
+        w = w.capitalize()                               # the model garbles words in capitals
     units = _prim(w, _kaffee(w, _word(w, austrian)))
     return _austrian_rules(w, units) if austrian else units
 
@@ -328,10 +372,15 @@ def _word1(w, austrian=False):
 
 def words(piece, austrian=False):
     """A text piece (normalized, no punctuation) -> words as lists of (phone, stress), like espeak_words."""
-    if not austrian:
-        return [u for u in (word(w) for w in piece.split()) if u]
     out = []
     for w in piece.split():
+        letters = _spelled(w, austrian)
+        if letters:
+            out += letters
+            continue
+        if not austrian:
+            out.append(word(w))
+            continue
         parts = []
         for k, (part, link) in enumerate(_split(w, True)):
             sub = _split(_cap(part) if k else part, True, front=not k)   # a part that is itself a marked compound

@@ -37,6 +37,8 @@ Included
   services/tinyvoca/known-de.json   German words (headwords and inflected forms, no readings) from German Wiktionary
       through the same kaikki.org extract, for the compound split; CC BY-SA 4.0 like the file above
       (scripts/build_known.py)
+  services/tinyvoca/abbreviations-de.json   which abbreviations are spelled and which are read as a word, from the
+      pronunciations of German Wiktionary (same extract, CC BY-SA 4.0) and a hand list (scripts/build_abbreviations.py)
   services/tinyvoca/en-cmudict.json   English words in German phones, derived from the CMU Pronouncing Dictionary
       (github.com/cmusphinx/cmudict), Copyright (C) 1993-2015 Carnegie Mellon University; BSD-2-Clause
       (services/tinyvoca/LICENSE-cmudict.txt). Changed: ARPAbet converted to the model's phones, words known to

@@ -122,6 +122,20 @@ class Words(unittest.TestCase):
             if saved[0] is not None:
                 g2p_de._state["dictionaries"] = saved[0]
 
+    def test_abbreviations(self):
+        said_words = lambda text, austrian=True: " | ".join(" ".join(u + {0: "", 1: "ˈ", 2: "ˌ"}[s] for u, s in w)
+                                                            for w in g2p_de.words(text, austrian))
+        self.assertEqual(said_words("ÖBB"), "øːˌ | b eːˌ | b eːˈ")             # listed: letter by letter
+        self.assertEqual(said_words("AMS"), "ɑːˌ | ɛˌ m | ɛˈ s")
+        self.assertEqual(said_words("ORF", False), "oːˌ | ɛˌ ɾ | ɛˈ f")
+        self.assertEqual(said_words("XQJ"), "ɪˌ k s | k v eːˌ | j eːˈ")        # not listed: 3 capitals, no German word
+        self.assertEqual(said_words("XQJ", False), "ɪˌ k s | k uːˌ | j ɔˈ t")
+        self.assertEqual(said_words("ÖAMTC"), "øːˌ | ɑːˌ | ɛˌ m | t eːˌ | ts eːˈ")
+        self.assertEqual(said_words("VfGH"), "f aʊˌ | ɛˌ f | ɡ eːˌ | h ɑːˈ")
+        self.assertEqual(said_words("PDF"), "p eː d eː ɛˈ f")                  # the hand-written lists win
+        for word in ("NATO", "UNO", "ZIB", "AM", "IN", "IV", "DIE", "WIEN"):   # read as a word
+            self.assertIsNone(g2p_de._spelled(word, True), word)
+
     def test_every_reading_has_one_main_stress(self):
         for table in (g2p_de.EXCEPTIONS, g2p_de.ENGLISH, g2p_de.AUSTRIAN):
             for written, phones in table.items():
