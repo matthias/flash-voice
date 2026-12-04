@@ -49,8 +49,10 @@ AUSTRIAN = _table("austrian-de.json")
 #   "_fallback": true   words no German source knows, in any case, last before the model
 #                       (en-cmudict.json: 98,184 English words from CMUdict, in German phones: Firefox, Dropbox)
 #   neither             both accents, as written or capitalised
+#   "_known": "a b c"   German words without a reading, for the compound split (known-de.json: lemmas and forms of German
+#                       Wiktionary, CC BY-SA 4.0); every word of a dictionary that is not "_fallback" is known as well
 # APPTOR_G2P_DICTIONARIES: the files to load, separated by the path separator (":" or ";"); "none" loads none.
-# Not set: austrian-wiktionary-de.json and en-cmudict.json next to this file.
+# Not set: austrian-wiktionary-de.json, known-de.json and en-cmudict.json next to this file.
 DICTIONARIES = os.environ.get("APPTOR_G2P_DICTIONARIES")
 
 
@@ -58,15 +60,21 @@ def _dictionaries():
     """-> (both accents, Austrian only, fallback), each {word: phones}; read on the first word that needs them."""
     if "dictionaries" not in _state:
         if DICTIONARIES is None:
-            paths = [p for p in (HERE / "austrian-wiktionary-de.json", HERE / "en-cmudict.json") if p.is_file()]
+            paths = [p for p in (HERE / "austrian-wiktionary-de.json", HERE / "known-de.json", HERE / "en-cmudict.json")
+                     if p.is_file()]
         else:
             paths = [Path(p) for p in DICTIONARIES.split(os.pathsep) if p and p != "none"]
-        plain, austrian, fallback = {}, {}, {}
+        plain, austrian, fallback, known = {}, {}, {}, set()
         for path in paths:
             table = json.loads(path.read_text(encoding="utf-8"))
             into = fallback if table.get("_fallback") else austrian if table.get("_austrian") else plain
             into.update((word, phones) for word, phones in table.items() if not word.startswith("_"))
+            if not table.get("_fallback"):
+                known.update(word.lower() for word in table if not word.startswith("_"))
+                known.update(table.get("_known", "").lower().split())
         _state["dictionaries"] = plain, austrian, fallback
+        _state["known"] = known
+        _memo.clear()
     return _state["dictionaries"]
 
 
@@ -162,7 +170,123 @@ def _austrian_rules(w, units):
     return units
 
 
+# Compounds. A word a list has is split only where its entry marks a compound (a secondary stress: Kaffeehaus,
+# Milchschaum; not Generation). A word no list has (Kaffeehauskultur, Arbeitsmarkt) is split into the fewest known
+# parts; a name that ends in a place word (Mariahilferstraße, Koralmbahn, Stephansdom) into its front, read by the
+# model as one piece, and that word. Main stress on the first part, the rest secondary. Austrian: the parts are handed to the voice as separate words (Kaffee | haus),
+# so the first part keeps its full length. Without known words (APPTOR_G2P_DICTIONARIES=none) nothing is split.
+_SHORT = re.compile(r"(dom|hof|weg|see|tor|amt|rat|bad|tag|bau|eck|ort|zug|bus|bahn)$", re.I)   # 3-letter last parts
+_NO_PART = re.compile(r"(innen|heit|keit|schaft|chen|lein|ling|ungen|nisse|lich|isch|bar|sam|haft|los|lose|losen|ende|end"
+                      r"|erin|erinnen|ation|ationen|ismus|ität)$", re.I)
+_PLACE = re.compile(r"(straße|strasse|gasse|platz|bahn|dom|berg|burg|dorf|tal|see|hof|brücke|markt|park|weg|tunnel"
+                    r"|kirche|steig|ring|kai|alm|alpe|tor|bach|feld|wald|stadt|land)$", re.I)
+_LINKS = ("", "s", "n", "en", "es")
+_LINK_UNITS = {"": [], "s": [("s", 0)], "n": [("n", 0)], "en": [("ə", 0), ("n", 0)], "es": [("ə", 0), ("s", 0)],
+               "er": [("ɜ", 0)], "r": []}
+_memo = {}
+
+
+def _cap(w):
+    return w[:1].upper() + w[1:]
+
+
+def _entry(w, austrian, german=False):
+    """The reading a list has for w (not the model's), or None. ``german``: not from the lists of English words."""
+    plain, austrian_only, fallback = _dictionaries()
+    e = ((austrian and (AUSTRIAN.get(w) or _listed(austrian_only, w))) or _EXCEPTIONS_ANY_CASE.get(w)
+         or _listed(plain, w))
+    return e if e or german else _ENGLISH_LOWER.get(w.lower()) or fallback.get(w.lower())
+
+
+def _best(w, last, known):
+    """The best split of w into known parts: fewest parts, then without linking letters, then the most even.
+    -> (parts as [(part, link), ...], links, shortest part) or None."""
+    key = (w, last)
+    if key in _memo:
+        return _memo[key]
+    out = None
+    if w.lower() in known and (len(w) >= 4 or (last and _SHORT.fullmatch(w))):
+        out = ([(w, "")], 0, len(w))
+    else:
+        for rank, link in enumerate(_LINKS):
+            for i in range(len(w) - 3, 3 + len(link), -1):
+                head, tail = w[:i], w[i:]
+                if (link and not head.endswith(link)) or _NO_PART.fullmatch(tail):
+                    continue
+                h = head[:-len(link)] if link else head
+                if len(h) < 4 or h.lower() not in known:
+                    continue
+                rest = _best(_cap(tail), True, known)
+                if not rest:
+                    continue
+                c = ([(h, link)] + rest[0], rest[1] + (1 if rank else 0), min(len(h), rest[2]))
+                if not out or len(c[0]) < len(out[0]) or (len(c[0]) == len(out[0]) and
+                                                          (c[1] < out[1] or (c[1] == out[1] and c[2] >= out[2]))):
+                    out = c
+    _memo[key] = out
+    return out
+
+
+def _split(w, austrian, front=False):
+    """-> [(part, link), ...]; one element without a link: not split. ``front``: w is the front of a place name."""
+    _dictionaries()
+    known = _state["known"]
+    if len(w) < 8 or not known:
+        return [(w, "")]
+    e = _entry(w, austrian)
+    if e:                                                # listed: only a marked compound, into known parts
+        if "ˌ" not in e or not _entry(w, austrian, german=True):     # (not an English one: Theobald)
+            return [(w, "")]
+        had = w.lower() in known
+        known.discard(w.lower())                         # its parts, not the word itself
+        _memo.clear()
+        b = _best(w, False, known)
+        if had:
+            known.add(w.lower())
+        _memo.clear()
+        return b[0] if b and len(b[0]) > 1 else [(w, "")]
+    if w.lower() in known:                               # known, no entry: the model reads it as one word
+        return [(w, "")]
+    if front and w.endswith("er"):                       # -er of a place (Mariahilfer, Landstraßer): the place, the ending
+        for stem, link in ((w[:-2], "er"), (w[:-1], "r")):
+            if len(stem) >= 4 and (stem.lower() in known or _best(stem, False, known)):
+                return [(stem, link)]
+    b = _best(w, False, known)
+    if b and len(b[0]) == 2:
+        return b[0]
+    # a name: unknown front + a place word; it beats a split into 3 or more parts when that word has 5+ letters
+    # (Mariahilfer|straße, not Mariahilf|erst|raße)
+    m = _PLACE.search(w) if w[:1].isupper() else None
+    if m and m.start() >= 4 and m[0].lower() in known and not (b and len(m[0]) < 5):
+        return [(w[:m.start()], ""), (_cap(m[0]), "")]
+    return b[0] if b else [(w, "")]
+
+
+def _part_units(parts, read):
+    """The parts' units, one list per part: main stress only on the first part, linking letters added."""
+    out = []
+    for k, (part, link) in enumerate(parts):
+        u = [(x, 2 if k and s == 1 else s) for x, s in read(_cap(part) if k else part)]
+        if link == "r" and u and u[-1][0] == "ə":        # Landstraße + r
+            u[-1] = ("ɜ", 0)
+        out.append(u + _LINK_UNITS[link])
+    return out
+
+
+def _is_split(parts):
+    return len(parts) > 1 or bool(parts[0][1])
+
+
 def _word(w, austrian=False):
+    """Hochdeutsch: a compound no list has is read part by part and joined to one word."""
+    if not austrian and not _entry(w, False):
+        parts = _split(w, False)
+        if _is_split(parts):
+            return [u for part in _part_units(parts, _word1) for u in part]
+    return _word1(w, austrian)
+
+
+def _word1(w, austrian=False):
     if austrian and w in AUSTRIAN:
         return _units(AUSTRIAN[w])
     if w in _EXCEPTIONS_ANY_CASE:
@@ -175,7 +299,7 @@ def _word(w, austrian=False):
         return _units(listed)
     for suffix, phones in SUFFIXES:
         if w.lower().endswith(suffix) and len(w) > len(suffix) + 1:
-            first = _word(w[:-len(suffix)], austrian)
+            first = _word1(w[:-len(suffix)], austrian)
             if "ˈ" in phones:   # the main stress is on the last part: the first part keeps no stress
                 first = [(u, 0) for u, _ in first]
             return first + _units(phones)
@@ -204,7 +328,20 @@ def _word(w, austrian=False):
 
 def words(piece, austrian=False):
     """A text piece (normalized, no punctuation) -> words as lists of (phone, stress), like espeak_words."""
-    return [u for u in (word(w, austrian) for w in piece.split()) if u]
+    if not austrian:
+        return [u for u in (word(w) for w in piece.split()) if u]
+    out = []
+    for w in piece.split():
+        parts = []
+        for k, (part, link) in enumerate(_split(w, True)):
+            sub = _split(_cap(part) if k else part, True, front=not k)   # a part that is itself a marked compound
+            if _is_split(sub):                               # (Kaffeehaus|kultur -> Kaffee|haus|kultur)
+                sub[-1] = (sub[-1][0], link or sub[-1][1])
+                parts += sub
+            else:
+                parts.append((part, link))
+        out += _part_units(parts, lambda x: word(x, True)) if _is_split(parts) else [word(w, True)]
+    return [u for u in out if u]
 
 
 def phonemize(text, austrian=False):

@@ -163,7 +163,10 @@ Deutsch: mit `FV_TINYTTS_EN_URL=http://127.0.0.1:8085` gehen englische Sätze an
 handgeschriebenen Listen in `services/tinyvoca/` (`exceptions-de.json`, `english-de.json`, `austrian-de.json`), dann aus
 einem Wörterbuch, `en-cmudict.json` (98.184 englische Wörter in deutschen Lauten), dann aus dem G2P-Modell.
 `APPTOR_G2P_DICTIONARIES=none` schaltet das Wörterbuch ab; eine Liste von Dateien, getrennt durch `:` (unter Windows
-`;`), ersetzt es.
+`;`), ersetzt es. Zusammengesetzte Wörter werden Teil für Teil gelesen, wenn die Teile bekannte Wörter sind
+(`known-de.json`, 797.373 deutsche Wörter aus dem Wiktionary, erzeugt mit `scripts/build_known.py`): Hauptton auf dem
+ersten Teil, und mit österreichischem Akzent gehen die Teile als eigene Wörter an die Stimme (Kaffee | haus,
+Koralm | bahn), damit der erste Teil seine Länge behält.
 
 ### Stimme: Phonon (CPU, Deutsch + Englisch)
 

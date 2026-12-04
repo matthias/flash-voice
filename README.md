@@ -229,7 +229,10 @@ torch, ~0.1 s per sentence); `FV_TINYTTS_VOCOS=` (empty) switches it off. The ol
 `FV_TINYTTS_G2P=espeak` uses the espeak-ng program instead of the G2P model. Readings come from the hand-written
 lists in `services/tinyvoca/` (`exceptions-de.json`, `english-de.json`, `austrian-de.json`), then from a dictionary,
 `en-cmudict.json` (98,184 English words in German phones), then from the G2P model. `APPTOR_G2P_DICTIONARIES=none`
-switches the dictionary off; a list of files, separated by `:` (`;` on Windows), replaces it.
+switches the dictionary off; a list of files, separated by `:` (`;` on Windows), replaces it. Compounds are read part
+by part where the parts are known words (`known-de.json`, 797,373 German words from Wiktionary, built by
+`scripts/build_known.py`): main stress on the first part, and with the Austrian accent the parts go to the voice as
+separate words (Kaffee | haus, Koralm | bahn), so the first part keeps its length.
 
 ### Voice: Phonon (CPU, German + English)
 

@@ -34,6 +34,9 @@ Included
       contributors, CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0). Changed: IPA converted to the model's
       phones and a subset selected (scripts/build_austrian.py). This derived file is shared under CC BY-SA 4.0,
       not under the Apache licence of the rest
+  services/tinyvoca/known-de.json   German words (headwords and inflected forms, no readings) from German Wiktionary
+      through the same kaikki.org extract, for the compound split; CC BY-SA 4.0 like the file above
+      (scripts/build_known.py)
   services/tinyvoca/en-cmudict.json   English words in German phones, derived from the CMU Pronouncing Dictionary
       (github.com/cmusphinx/cmudict), Copyright (C) 1993-2015 Carnegie Mellon University; BSD-2-Clause
       (services/tinyvoca/LICENSE-cmudict.txt). Changed: ARPAbet converted to the model's phones, words known to

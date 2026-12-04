@@ -94,6 +94,33 @@ class Words(unittest.TestCase):
             if saved[0] is not None:
                 g2p_de._state["dictionaries"] = saved[0]
 
+    def test_compounds(self):
+        said_words = lambda text, austrian: [" ".join(u + {0: "", 1: "ˈ", 2: "ˌ"}[s] for u, s in w)
+                                             for w in g2p_de.words(text, austrian)]
+        saved = g2p_de._state.pop("dictionaries", None), g2p_de.DICTIONARIES
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                words = Path(folder, "words.json")
+                words.write_text(json.dumps({"_known": "kaffee generation", "haus": "h aʊˈ s", "kultur": "k ʊ l t uːˈ ɾ"}),
+                                 encoding="utf-8")
+                g2p_de.DICTIONARIES = str(words)
+                # Austrian: a marked compound of the lists and a word no list has, as separate words
+                self.assertEqual(said_words("Kaffeehaus", True), ["k a f eːˈ", "h aʊˌ s"])
+                self.assertEqual(said_words("Kaffeehauskultur", True), ["k a f eːˈ", "h aʊˌ s", "k ʊ l t uːˌ ɾ"])
+                # Hochdeutsch: the parts joined to one word, main stress on the first
+                self.assertEqual(said_words("Kaffeehaus", False), ["k a f eːˈ h aʊˌ s"])
+                self.assertEqual(g2p_de._split("Generation", True), [("Generation", "")])     # known, not a compound
+                self.assertEqual(g2p_de._split("Kulturhaus", True), [("Kultur", ""), ("Haus", "")])
+                self.assertEqual(g2p_de._split("Kulturenhaus", True), [("Kultur", "en"), ("Haus", "")])
+                g2p_de._state.pop("dictionaries")
+                g2p_de.DICTIONARIES = "none"                                                  # no known words: no split
+                self.assertEqual(said_words("Kaffeehaus", True), ["k a f eːˈ h aʊˌ s"])
+        finally:
+            g2p_de._state.pop("dictionaries", None)
+            g2p_de.DICTIONARIES = saved[1]
+            if saved[0] is not None:
+                g2p_de._state["dictionaries"] = saved[0]
+
     def test_every_reading_has_one_main_stress(self):
         for table in (g2p_de.EXCEPTIONS, g2p_de.ENGLISH, g2p_de.AUSTRIAN):
             for written, phones in table.items():
