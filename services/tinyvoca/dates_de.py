@@ -10,6 +10,8 @@
     € 42,50, EUR 42,50       -> 42,50 €   (normalize reads that as "zweiundvierzig Euro fünfzig")
     1.234,50 €, 42,- €       -> 1234,50 €, 42 €
     0,50 €                   -> 50 Cent
+    2.000 m, 2.800 Personen  -> zweitausend Meter, zweitausendachthundert Personen   (km, m, cm, mm, kg, g, l, ml, m², ha)
+    2,5 Stunden              -> zweieinhalb Stunden   (times, Meter, Grad, Millionen ...; not Prozent)
 
 sentences() splits a text where the server may pause: not after "3." in "am 3. dieses Monats".
 The number words come from num2words; without it only the amounts are rewritten.
@@ -49,6 +51,27 @@ def speak_amounts(text):
     # under one Euro: 0,50 € -> 50 Cent, 0,01 € -> ein Cent
     cent = lambda m: m[0] if int(m[1]) == 0 else "ein Cent" if int(m[1]) == 1 else f"{int(m[1])} Cent"
     return re.sub(rf"(?<![0-9.,])0,({D}{{2}}){euro}", cent, text)
+
+
+# ------------------------------------------------------------------ quantities: 2.000 m, 2,5 Stunden
+UNITS = {"km": "Kilometer", "m": "Meter", "cm": "Zentimeter", "mm": "Millimeter", "kg": "Kilogramm", "g": "Gramm",
+         "ml": "Milliliter", "l": "Liter", "km²": "Quadratkilometer", "m²": "Quadratmeter", "ha": "Hektar"}
+UNIT = "|".join(sorted(map(re.escape, UNITS), key=len, reverse=True))
+HALVES = ("Sekunden?|Minuten?|Stunden?|Tagen?|Wochen?|Monaten?|Jahren?|Jahrzehnten?|Jahrhunderten?|Millionen|Milliarden|"
+          "Kilometern?|Metern?|Zentimetern?|Litern?|Kilo|Kilogramm|Gramm|Grad|Mal|Stück|Seiten|Prozentpunkten?")
+
+
+def speak_quantities(text):
+    """2.000 m Höhe -> zweitausend Meter Höhe; 2.800 Personen -> zweitausendachthundert Personen (the dot of the
+    thousands); 2,5 Stunden -> zweieinhalb Stunden."""
+    unit = lambda m: ("ein" if m[1] == "1" else m[1]) + " " + UNITS[m[2]]
+    text = re.sub(rf"(?<![0-9,])((?<!\.)1|{D}+(?:\.{D}{{3}})*(?:,{D}+)?)\s?({UNIT})(?![^\W_]|[²/])", unit, text)
+    if _n2w is None:
+        return re.sub(rf"(?<![0-9.,]){D}{{1,3}}(?:\.{D}{{3}})+(?![0-9]|\.{D})", lambda m: m[0].replace(".", ""), text)
+    half = lambda m: (cardinal(m[1]) if m[1] != "1" else "ein") + "einhalb " + m[2]
+    text = re.sub(rf"(?<![0-9.,])([1-9]{D}?),5\s+({HALVES})(?!{L})", half, text)
+    thousands = lambda m: m[0].replace(".", "") if m[1] else cardinal(m[0].replace(".", ""))
+    return re.sub(rf"(?<![0-9.,]){D}{{1,3}}(?:\.{D}{{3}})+(?![0-9]|\.{D})(,{D})?", lambda m: thousands(m) if not m[1] else m[0].replace(".", ""), text)
 
 
 # ------------------------------------------------------------------ Roman numerals (I to XXXIX)
@@ -172,7 +195,7 @@ QUANTITY = re.compile(r"(?:rund|etwa|circa|ca\.|über|unter|knapp|fast|mehr als|
 
 def speak_dates(text, austrian=False):
     """The whole pass: amounts, dates, Roman numerals, ordinals, years. ``austrian``: 1.1. is "Jänner"."""
-    text = speak_amounts(text)
+    text = speak_quantities(speak_amounts(text))
     if _n2w is None:
         return text
     year = lambda y: f"zwanzig {cardinal(int(y) % 100)}" if 2010 <= int(y) <= 2099 else y

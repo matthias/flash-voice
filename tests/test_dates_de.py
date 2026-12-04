@@ -51,7 +51,7 @@ AMOUNTS = {
         "Du hast 42,50 € bezahlt, der Rest kostet 12,90 € oder 3,99 €; insgesamt 1234,50 € statt 1300 €, und nur 42 €.",
     "Ein Kaugummi kostet 0,50 €, eine Briefmarke € 0,95, ein Zuckerl 0,05 Euro und eines 0,01 €.":
         "Ein Kaugummi kostet 50 Cent, eine Briefmarke 95 Cent, ein Zuckerl 5 Cent und eines ein Cent.",
-    "12,– € und 3,5 km, 12,345 € und 0,00 €": "12 € und 3,5 km, 12,345 € und 0,00 €",
+    "12,– € und 3,5 km, 12,345 € und 0,00 €": "12 € und dreieinhalb Kilometer, 12,345 € und 0,00 €",
 }
 SPOKEN = {   # the whole way: prepare, then normalize
     "€ 42,50": "zweiundvierzig Euro fünfzig",
@@ -107,6 +107,20 @@ class Dates(unittest.TestCase):
         self.assertEqual(sentences("Er kam am 3. dieses Monats. Dann ging er."), ["Er kam am 3. dieses Monats.", "Dann ging er."])
         self.assertEqual(sentences("Er war 12. Dann ging er."), ["Er war 12.", "Dann ging er."])
         self.assertEqual(sentences("Version 1.2. läuft."), ["Version 1.2.", "läuft."])
+
+    def test_quantities(self):
+        from tinyvoca.normalize_de import normalize, prepare
+        said = lambda t: normalize(prepare(t, True))
+        self.assertEqual(said("in 2.000 m Höhe um plus 3 Grad"), "in zweitausend Meter Höhe um plus drei Grad")
+        self.assertEqual(said("2,5 Stunden gesperrt"), "zweieinhalb Stunden gesperrt")
+        self.assertEqual(said("1,5 Jahre"), "eineinhalb Jahre")
+        self.assertEqual(said("rund 2.800 Steirerinnen und 10.000 Fahrgäste"),
+                         "rund zweitausendachthundert Steirerinnen und zehntausend Fahrgäste")
+        self.assertEqual(said("1 m, 250 g Butter, 100 m²"), "ein Meter, zweihundertfünfzig Gramm Butter, hundert Quadratmeter")
+        self.assertEqual(said("3 km/h"), "drei Kilometer pro Stunde")                 # the abbreviation list keeps km/h
+        self.assertEqual(said("12,5 Prozent"), "zwölf Komma fünf Prozent")
+        self.assertEqual(said("Version 1.2.3"), "Version eins.zwei.drei")             # not a thousands dot
+        self.assertEqual(said("1.234,50 €"), "tausendzweihundertvierunddreißig Euro fünfzig")
 
 
 if __name__ == "__main__":
