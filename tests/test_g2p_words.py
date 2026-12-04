@@ -1,8 +1,9 @@
-"""Hand-written readings of services/tinyvoca/g2p_de.py (EXCEPTIONS, ENGLISH). They are looked up before the
-letter-to-sound model, so this runs without apptor-g2p-de.onnx.
+"""Hand-written readings of services/tinyvoca/g2p_de.py (exceptions-de.json, english-de.json, austrian-de.json).
+They are looked up before the letter-to-sound model, so this runs without apptor-g2p-de.onnx.
 
     PYTHONPATH=services python -m unittest discover -s tests
 """
+import json
 import unittest
 
 from tinyvoca import g2p_de
@@ -42,6 +43,16 @@ class Words(unittest.TestCase):
         self.assertEqual(said("GB"), said("Gigabyte"))
         self.assertEqual(said("KB"), said("Kilobyte"))
         self.assertEqual(said("TB"), said("Terabyte"))
+
+    def test_data_files(self):
+        for name, table in (("exceptions-de.json", g2p_de.EXCEPTIONS), ("english-de.json", g2p_de.ENGLISH),
+                            ("austrian-de.json", g2p_de.AUSTRIAN)):
+            written = json.loads((g2p_de.HERE / name).read_text(encoding="utf-8"))
+            self.assertIn("_", written, name)                       # its description
+            self.assertEqual(len(written) - 1, len(table), name)
+            self.assertNotIn("_", table)
+            for word, phones in table.items():
+                self.assertEqual(phones, " ".join(phones.split()), word)   # phones separated by single spaces
 
     def test_every_reading_has_one_main_stress(self):
         for table in (g2p_de.EXCEPTIONS, g2p_de.ENGLISH, g2p_de.AUSTRIAN):
