@@ -29,6 +29,10 @@ Included
   models/apptor-vocos-de.int8.onnx, models/apptor-tiny-tts-vocos-de.pt   Vocos mel-24khz (charactr / gemelo-ai, MIT),
       fine-tuned on the German voices  MIT
   services/tinyvoca/        text front end of tiny-voca (Apache-2.0), German fork
+  services/tinyvoca/en-cmudict.json   English words in German phones, derived from the CMU Pronouncing Dictionary
+      (github.com/cmusphinx/cmudict), Copyright (C) 1993-2015 Carnegie Mellon University; BSD-2-Clause
+      (services/tinyvoca/LICENSE-cmudict.txt). Changed: ARPAbet converted to the model's phones, words known to
+      German Wiktionary left out (github.com/matthias/tts-reader, scripts/build_english.py)
   models/silero_vad.onnx  Silero VAD v5.1.2   Silero Team           MIT (models/SILERO-LICENSE.txt)
 
 Libraries

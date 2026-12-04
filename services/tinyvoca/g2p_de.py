@@ -4,7 +4,8 @@ A small model (convolutions + bidirectional GRU, CTC, ~3 MB ONNX) turns each wri
 in the same inventory and conventions as eSpeak NG "de", which the speech models were trained on. It was trained
 on the eSpeak readings of ~480,000 words from the Common Voice German sentences, so it reproduces those readings
 without needing the eSpeak program (GPL-3.0) at run time. Small hand-written lists (exceptions-de.json,
-english-de.json, austrian-de.json, next to this file) win over the model.
+english-de.json, austrian-de.json, next to this file) win over the model; a larger dictionary (en-cmudict.json:
+English words) comes after them and before the model.
 
     words(piece) -> [[(phone, stress), ...], ...]      # drop-in for tiny_voca.text.espeak_words
 """
@@ -40,6 +41,36 @@ _EXCEPTIONS_ANY_CASE = {v: p for k, p in reversed(list(EXCEPTIONS.items()))
 _EXCEPTIONS_ANY_CASE.update(EXCEPTIONS)
 
 AUSTRIAN = _table("austrian-de.json")
+
+# Larger dictionaries, looked up after the hand-written lists and before the model (same notation; lower-case words):
+#   "_austrian": true   Austrian standard readings, only with the Austrian accent on; as written or capitalised
+#   "_fallback": true   words no German source knows, in any case, last before the model
+#                       (en-cmudict.json: 98,184 English words from CMUdict, in German phones: Firefox, Dropbox)
+#   neither             both accents, as written or capitalised
+# APPTOR_G2P_DICTIONARIES: the files to load, separated by the path separator (":" or ";"); "none" loads none.
+# Not set: en-cmudict.json next to this file.
+DICTIONARIES = os.environ.get("APPTOR_G2P_DICTIONARIES")
+
+
+def _dictionaries():
+    """-> (both accents, Austrian only, fallback), each {word: phones}; read on the first word that needs them."""
+    if "dictionaries" not in _state:
+        if DICTIONARIES is None:
+            paths = [p for p in (HERE / "en-cmudict.json",) if p.is_file()]
+        else:
+            paths = [Path(p) for p in DICTIONARIES.split(os.pathsep) if p and p != "none"]
+        plain, austrian, fallback = {}, {}, {}
+        for path in paths:
+            table = json.loads(path.read_text(encoding="utf-8"))
+            into = fallback if table.get("_fallback") else austrian if table.get("_austrian") else plain
+            into.update((word, phones) for word, phones in table.items() if not word.startswith("_"))
+        _state["dictionaries"] = plain, austrian, fallback
+    return _state["dictionaries"]
+
+
+def _listed(table, w):
+    """A dictionary's reading of w: as written, or with a small first letter (the lists are in lower case)."""
+    return table.get(w) or table.get(w[:1].lower() + w[1:])
 
 # compounds ending in these words (Tomatensauce, Geburtsdatum): the first part as the model reads it, then this
 # (a phone with ˈ = the main stress moves to this part: Hypothese, Synthese, Prothese)
@@ -136,6 +167,10 @@ def _word(w, austrian=False):
         return _units(_EXCEPTIONS_ANY_CASE[w])
     if w.lower() in _ENGLISH_LOWER:
         return _units(_ENGLISH_LOWER[w.lower()])
+    plain, austrian_only, fallback = _dictionaries()
+    listed = (austrian and _listed(austrian_only, w)) or _listed(plain, w) or fallback.get(w.lower())
+    if listed:
+        return _units(listed)
     for suffix, phones in SUFFIXES:
         if w.lower().endswith(suffix) and len(w) > len(suffix) + 1:
             first = _word(w[:-len(suffix)], austrian)

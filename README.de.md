@@ -159,7 +159,11 @@ Deutsch: mit `FV_TINYTTS_EN_URL=http://127.0.0.1:8085` gehen englische Sätze an
 `-at` mit Akzent 1,0, `-wien` 1,3, `-oarg` 1,6; `f2`/`m2` nehmen `FV_TINYTTS_ACCENT` (Standard 1,3). Das Formularfeld
 `accent` (0 bis 1,6) überschreibt das pro Anfrage. Die zweite Stufe, [Vocos](https://github.com/gemelo-ai/vocos)
 (MIT), nachtrainiert auf die beiden Stimmen, sorgt für einen deutlich saubereren Klang (automatisch an, wenn
-`models/apptor-vocos-de.int8.onnx` da ist; `FV_TINYTTS_VOCOS=` schaltet sie ab).
+`models/apptor-vocos-de.int8.onnx` da ist; `FV_TINYTTS_VOCOS=` schaltet sie ab). Die Aussprache kommt zuerst aus den
+handgeschriebenen Listen in `services/tinyvoca/` (`exceptions-de.json`, `english-de.json`, `austrian-de.json`), dann aus
+einem Wörterbuch, `en-cmudict.json` (98.184 englische Wörter in deutschen Lauten), dann aus dem G2P-Modell.
+`APPTOR_G2P_DICTIONARIES=none` schaltet das Wörterbuch ab; eine Liste von Dateien, getrennt durch `:` (unter Windows
+`;`), ersetzt es.
 
 ### Stimme: Phonon (CPU, Deutsch + Englisch)
 
